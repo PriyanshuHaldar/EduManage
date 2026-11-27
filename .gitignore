@@ -13,6 +13,7 @@ desktop.ini
 .env
 .env.*
 !.env.example
+!frontend/.env.production
 
 # Logs
 *.log
@@ -36,11 +37,11 @@ target/
 *.jar
 
 # Terraform
+.terraform/
 *.tfstate
 *.tfstate.*
+terraform.tfvars
 crash.log
-.terraform/
-.terraform.lock.hcl
 
 # Puppet
 .librarian/
