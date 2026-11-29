@@ -1,5 +1,5 @@
 
-name: EduManage CI Pipeline
+name: EduManage CI/CD Pipeline
 
 on:
   push:
@@ -21,9 +21,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
-
-    strategy:
-      fail-fast: false
 
     steps:
       - name: Checkout repository
@@ -59,3 +56,47 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  deploy:
+    name: Deploy to AWS EC2
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/edumanage_key
+          chmod 600 ~/.ssh/edumanage_key
+          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Deploy application
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+        run: |
+          ssh -i ~/.ssh/edumanage_key "$EC2_USERNAME@$EC2_HOST" '
+            set -e
+            cd ~/EduManage
+            git pull origin main
+            cd backend
+            npm ci --omit=dev
+            cd ../frontend
+            npm ci
+            npm run build
+            sudo mkdir -p /var/www/edumanage
+            sudo cp -r dist/. /var/www/edumanage/
+            sudo chown -R root:www-data /var/www/edumanage
+            sudo find /var/www/edumanage -type d -exec chmod 755 {} \;
+            sudo find /var/www/edumanage -type f -exec chmod 644 {} \;
+            sudo systemctl restart edumanage-backend
+            sudo nginx -t
+            sudo systemctl reload nginx
+            curl --fail --silent http://localhost/api/health
+          '
