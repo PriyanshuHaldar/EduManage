@@ -10,7 +10,7 @@ const { app } = require('./server');
 
 const TEST_PORT = 5096;
 const MONGO_PORT = 27021;
-const MONGO_URI = `mongodb://127.0.0.1:${MONGO_PORT}/student_mgmt_auth_test_db`;
+const TEST_MONGO_URI = process.env.TEST_MONGO_URI || `mongodb://127.0.0.1:${MONGO_PORT}/student_mgmt_auth_test_db`;
 
 let server;
 let mongodProcess;
@@ -21,11 +21,13 @@ let attendanceStudentId;
 
 describe('Student Management System - Auth & Protected CRUD Integration Tests', () => {
   before(async () => {
-    // 1. Create a temporary folder for isolated mongod instance
-    tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mongo-auth-test-'));
+// Start local MongoDB only when an external test database is not provided
+if (!process.env.TEST_MONGO_URI) {
+  // 1. Create a temporary folder for isolated mongod instance
+  tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mongo-auth-test-'));
 
-    // 2. Spawn local mongod process
-    await new Promise((resolve, reject) => {
+  // 2. Spawn local mongod process
+  await new Promise((resolve, reject) => {
       let resolved = false;
       const doResolve = () => {
         if (!resolved) {
@@ -60,12 +62,12 @@ describe('Student Management System - Auth & Protected CRUD Integration Tests', 
 
       setTimeout(doResolve, 6000);
     });
-
+}
     // 3. Connect Mongoose to the test database with retry
     let retries = 10;
     while (retries > 0) {
       try {
-        await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
+        await mongoose.connect(TEST_MONGO_URI, { serverSelectionTimeoutMS: 2000 });
         break;
       } catch (err) {
         retries--;

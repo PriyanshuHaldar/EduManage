@@ -8,7 +8,7 @@ const axios = require('axios');
 
 const MONGO_PORT = 27022;
 const BACKEND_PORT = 5095;
-const TEST_DB_URI = `mongodb://127.0.0.1:${MONGO_PORT}/sms_frontend_auth_e2e_db`;
+const TEST_DB_URI = process.env.TEST_DB_URI || `mongodb://127.0.0.1:${MONGO_PORT}/sms_frontend_auth_e2e_db`;
 const API_BASE_URL = `http://127.0.0.1:${BACKEND_PORT}/api`;
 
 let mongodProc;
@@ -25,8 +25,9 @@ const apiClient = axios.create({
 
 describe('Frontend Auth & Protected CRUD E2E Integration Suite', () => {
   before(async () => {
-    tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mongo-fe-auth-'));
-
+    // Start local MongoDB only when an external test database is not provided
+if (!process.env.TEST_DB_URI) {
+  tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mongo-fe-auth-'));
     // 1. Start mongod
     await new Promise((resolve, reject) => {
       mongodProc = spawn('mongod', [
@@ -41,7 +42,7 @@ describe('Frontend Auth & Protected CRUD E2E Integration Suite', () => {
       mongodProc.on('error', reject);
       setTimeout(resolve, 3000);
     });
-
+}
     // 2. Start backend server with custom port & mongo URI
     const backendServerPath = path.resolve(__dirname, '../backend/server.js');
     await new Promise((resolve, reject) => {
