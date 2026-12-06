@@ -71,17 +71,49 @@ jobs:
       id-token: write
 
     steps:
-      - name: Check GitHub OIDC configuration
-        env:
-          REPOSITORY: ${{ github.repository }}
-          REF: ${{ github.ref }}
-          EVENT: ${{ github.event_name }}
+      - name: Inspect actual GitHub OIDC claims
+        shell: bash
         run: |
-          echo "Repository: $REPOSITORY"
-          echo "Branch reference: $REF"
-          echo "Event: $EVENT"
-          echo "Expected OIDC audience: sts.amazonaws.com"
-          echo "Expected OIDC subject: repo:$REPOSITORY:ref:$REF"
+          set -euo pipefail
+
+          TOKEN_RESPONSE=$(curl -fsS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
+
+          TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.value')
+
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "Unable to retrieve GitHub OIDC token"
+            exit 1
+          fi
+
+          export OIDC_TOKEN="$TOKEN"
+
+          python3 - <<'PY'
+          import os
+          import json
+          import base64
+
+          token = os.environ["OIDC_TOKEN"]
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(
+              base64.urlsafe_b64decode(payload)
+          )
+
+          print("GitHub OIDC claims:")
+          for key in [
+              "iss",
+              "aud",
+              "sub",
+              "repository",
+              "repository_id",
+              "repository_owner",
+              "repository_owner_id",
+              "ref"
+          ]:
+              print(f"{key}: {claims.get(key)}")
+          PY
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
