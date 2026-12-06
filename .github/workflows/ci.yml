@@ -71,8 +71,17 @@ jobs:
       id-token: write
 
     steps:
-      - name: Debug OIDC claims
-        uses: github/actions-oidc-debugger@v1
+      - name: Check GitHub OIDC configuration
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "Repository: $REPOSITORY"
+          echo "Branch reference: $REF"
+          echo "Event: $EVENT"
+          echo "Expected OIDC audience: sts.amazonaws.com"
+          echo "Expected OIDC subject: repo:$REPOSITORY:ref:$REF"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
